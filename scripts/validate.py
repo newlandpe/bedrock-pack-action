@@ -45,6 +45,13 @@ def check_manifest(path: Path) -> None:
         raise PackError(f"{path}: header and modules are required")
     if not isinstance(header.get("name"), str) or not header["name"].strip():
         raise PackError(f"{path}: header.name is required")
+    if format_version == 3:
+        metadata = manifest.get("metadata")
+        authors = metadata.get("authors") if isinstance(metadata, dict) else None
+        if not isinstance(authors, list) or not authors or not all(
+            isinstance(author, str) and author.strip() for author in authors
+        ):
+            raise PackError(f"{path}: metadata.authors is required for format_version 3")
     if not any(
         isinstance(module, dict) and module.get("type") == "resources"
         for module in modules
