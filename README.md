@@ -1,0 +1,98 @@
+# Bedrock Resource Pack Builder
+
+[![Test](https://github.com/newlandpe/bedrock-pack-action/actions/workflows/test.yml/badge.svg)](https://github.com/newlandpe/bedrock-pack-action/actions/workflows/test.yml)
+
+A GitHub Action that validates a Minecraft Bedrock resource pack and builds reproducible `.mcpack` and `.zip` archives with SHA-256 checksums.
+
+## Usage
+
+```yaml
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: newlandpe/bedrock-pack-action@v1
+        with:
+          pack-name: my-pack
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            build/*.mcpack
+            build/*.zip
+            build/SHA256SUMS.txt
+```
+
+## Inputs
+
+| Input            | Default  | Description                                           |
+|------------------|----------|-------------------------------------------------------|
+| `pack-name`      | required | Base name of the output files                         |
+| `root-dir`       | `.`      | Resource pack root                                    |
+| `output-dir`     | `build`  | Where the archives and `SHA256SUMS.txt` are written   |
+| `styles-dir`     | `styles` | Style overlays, relative to `root-dir`                |
+| `include`        |          | Extra files or directories to package, one per line   |
+| `validate`       | `true`   | Validate before building                              |
+| `image-sizes`    |          | Required PNG sizes as `pattern=WxH`, one per line     |
+| `python-version` | `3.12`   | Python used to build                                  |
+
+Outputs: `mcpack` (base pack), `files` (all built files, one path per line).
+
+## What is packaged
+
+Only standard resource pack entries are included: `manifest.json`, `pack_icon.png`, `textures`, `texts`, `ui`, `font`, `sounds`, `models`, `entity`, `subpacks` and the other Bedrock directories listed in [`scripts/pack.py`](scripts/pack.py). Add anything else with `include`. Hidden files are skipped and symlinks are rejected.
+
+## Styles
+
+Each directory in `styles/` is laid over the base pack and built separately:
+
+```text
+manifest.json
+textures/icons/back.png
+styles/
+  dark/
+    textures/icons/back.png
+```
+
+This produces `my-pack.mcpack` and `my-pack-dark.mcpack`. A style without its own `manifest.json` gets the base manifest with the style added to the name and new UUIDs derived from the base ones, so the UUIDs stay the same between builds. A style can replace or add files, not remove them.
+
+## Validation
+
+- `manifest.json` has a supported `format_version`, a resources module, valid and distinct UUIDs and valid versions.
+- All JSON files parse (comments are allowed).
+- All `.png` files have a valid header, and match `image-sizes` when given:
+
+```yaml
+with:
+  pack-name: my-pack
+  image-sizes: textures/newland/icons/*=16x16
+```
+
+A rule that matches no file fails the build. `*` also matches `/`.
+
+## Development
+
+```sh
+python3 -m unittest discover -s tests
+```
+
+Requires Python 3.10+, no third-party packages.
+
+## Contributing
+
+Contributions are welcome. Fork the project, create a feature branch, add tests and open a Pull Request.
+
+## License
+
+This project is licensed under the CSSM Unlimited License v2.0 (CSSM-ULv2). See the [LICENSE](LICENSE) file for details.
