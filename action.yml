@@ -1,0 +1,94 @@
+name: 'Bedrock Resource Pack Builder'
+description: 'Validate and build reproducible Minecraft Bedrock .mcpack and .zip archives with style variants'
+branding:
+  icon: 'package'
+  color: 'green'
+
+inputs:
+  pack-name:
+    description: 'Base name of the output files, without extension'
+    required: true
+  root-dir:
+    description: 'Resource pack root, relative to the workspace'
+    required: false
+    default: '.'
+  output-dir:
+    description: 'Directory for the archives and SHA256SUMS.txt, relative to the workspace'
+    required: false
+    default: 'build'
+  styles-dir:
+    description: 'Directory with style overlays, relative to root-dir; skipped if missing'
+    required: false
+    default: 'styles'
+  include:
+    description: 'Extra files or directories to package, relative to root-dir, one per line'
+    required: false
+    default: ''
+  validate:
+    description: 'Validate the pack before building'
+    required: false
+    default: 'true'
+  image-sizes:
+    description: 'Required PNG sizes as pattern=WxH, one per line'
+    required: false
+    default: ''
+  python-version:
+    description: 'Python version used to build'
+    required: false
+    default: '3.12'
+
+outputs:
+  mcpack:
+    description: 'Path of the base .mcpack'
+    value: ${{ steps.build.outputs.mcpack }}
+  files:
+    description: 'Paths of all built files, one per line'
+    value: ${{ steps.build.outputs.files }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up Python
+      id: python
+      uses: actions/setup-python@v7
+      with:
+        python-version: ${{ inputs.python-version }}
+        # Leave the Python of the calling workflow as it was.
+        update-environment: false
+
+    - name: Validate resource pack
+      if: inputs.validate != 'false'
+      shell: bash
+      # Inputs go through the environment so they are never interpreted as shell code.
+      env:
+        PYTHON: ${{ steps.python.outputs.python-path }}
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_ROOT_DIR: ${{ inputs.root-dir }}
+        INPUT_STYLES_DIR: ${{ inputs.styles-dir }}
+        INPUT_INCLUDE: ${{ inputs.include }}
+        INPUT_IMAGE_SIZES: ${{ inputs.image-sizes }}
+      run: |
+        "$PYTHON" "$ACTION_PATH/scripts/validate.py" \
+          --root="$INPUT_ROOT_DIR" \
+          --styles-dir="$INPUT_STYLES_DIR" \
+          --include="$INPUT_INCLUDE" \
+          --image-sizes="$INPUT_IMAGE_SIZES"
+
+    - name: Build resource pack
+      id: build
+      shell: bash
+      env:
+        PYTHON: ${{ steps.python.outputs.python-path }}
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_PACK_NAME: ${{ inputs.pack-name }}
+        INPUT_ROOT_DIR: ${{ inputs.root-dir }}
+        INPUT_OUTPUT_DIR: ${{ inputs.output-dir }}
+        INPUT_STYLES_DIR: ${{ inputs.styles-dir }}
+        INPUT_INCLUDE: ${{ inputs.include }}
+      run: |
+        "$PYTHON" "$ACTION_PATH/scripts/build.py" \
+          --name="$INPUT_PACK_NAME" \
+          --root="$INPUT_ROOT_DIR" \
+          --out="$INPUT_OUTPUT_DIR" \
+          --styles-dir="$INPUT_STYLES_DIR" \
+          --include="$INPUT_INCLUDE"
