@@ -16,7 +16,13 @@ def png(width: int = 16, height: int = 16) -> bytes:
 
 MANIFEST = {
     "format_version": 2,
-    "header": {"name": "Test", "uuid": "6a98b4cb-9c1a-4683-8e0b-7ccab78e9b6d", "version": [1, 0, 0]},
+    "header": {
+        "name": "Test",
+        "description": "Test resource pack",
+        "uuid": "6a98b4cb-9c1a-4683-8e0b-7ccab78e9b6d",
+        "version": [1, 0, 0],
+        "min_engine_version": [1, 21, 0],
+    },
     "modules": [{"type": "resources", "uuid": "bf1a7db9-719d-4c8a-a18e-d37f678eb299", "version": [1, 0, 0]}],
 }
 
