@@ -16,6 +16,10 @@ from pack import PackError, variants
 
 # Bedrock accepts comments in JSON. Strings are matched first so "//" inside them survives.
 COMMENTS = re.compile(r'("(?:\\.|[^"\\])*")|//[^\n]*|/\*.*?\*/', re.DOTALL)
+VERSION_STRING = re.compile(
+    r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)"
+    r"(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?"
+)
 
 
 def load_json(path: Path) -> object:
@@ -28,28 +32,58 @@ def load_json(path: Path) -> object:
 
 def check_manifest(path: Path) -> None:
     manifest = load_json(path)
-    if not isinstance(manifest, dict) or manifest.get("format_version") not in (2, 3):
+    if (
+        not isinstance(manifest, dict)
+        or type(manifest.get("format_version")) is not int
+        or manifest["format_version"] not in (2, 3)
+    ):
         raise PackError(f"{path}: format_version must be 2 or 3")
+    format_version = manifest["format_version"]
     header = manifest.get("header")
     modules = manifest.get("modules")
     if not isinstance(header, dict) or not isinstance(modules, list):
         raise PackError(f"{path}: header and modules are required")
-    if not any(isinstance(m, dict) and m.get("type") == "resources" for m in modules):
+    if not isinstance(header.get("name"), str) or not header["name"].strip():
+        raise PackError(f"{path}: header.name is required")
+    if not any(
+        isinstance(module, dict) and module.get("type") == "resources"
+        for module in modules
+    ):
         raise PackError(f"{path}: no resources module")
 
+    min_engine_version = header.get("min_engine_version")
+    if not is_version(min_engine_version, format_version) and not (
+        format_version == 3 and is_version(min_engine_version, 2)
+    ):
+        raise PackError(f"{path}: invalid or missing header.min_engine_version")
+
     seen = set()
-    for part in [header, *modules]:
+    parts = [("header", header)] + [
+        (f"module {i}", module) for i, module in enumerate(modules)
+    ]
+    for label, part in parts:
+        if not isinstance(part, dict):
+            raise PackError(f"{path}: {label} must be an object")
         try:
             identifier = uuid.UUID(part["uuid"])
         except (KeyError, TypeError, ValueError, AttributeError) as error:
-            raise PackError(f"{path}: missing or invalid uuid") from error
+            raise PackError(f"{path}: {label} has a missing or invalid uuid") from error
         if identifier in seen:
             raise PackError(f"{path}: duplicate uuid {identifier}")
         seen.add(identifier)
         version = part.get("version")
-        triple = isinstance(version, list) and len(version) == 3 and all(type(v) is int for v in version)
-        if not triple and not (manifest["format_version"] == 3 and isinstance(version, str)):
-            raise PackError(f"{path}: invalid version {version!r}")
+        if not is_version(version, format_version):
+            raise PackError(f"{path}: {label} has an invalid version {version!r}")
+
+
+def is_version(value: object, format_version: int) -> bool:
+    if format_version == 2:
+        return (
+            isinstance(value, list)
+            and len(value) == 3
+            and all(type(part) is int and part >= 0 for part in value)
+        )
+    return isinstance(value, str) and VERSION_STRING.fullmatch(value) is not None
 
 
 def png_size(path: Path) -> tuple[int, int]:

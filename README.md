@@ -69,7 +69,7 @@ This produces `my-pack.mcpack` and `my-pack-dark.mcpack`. A style without its ow
 
 ## Validation
 
-- `manifest.json` has a supported `format_version`, a resources module, valid and distinct UUIDs and valid versions.
+- `manifest.json` has a supported `format_version`, a non-empty pack name, a valid minimum engine version, a resources module, valid and distinct UUIDs, and versions with the format required by that manifest version.
 - All JSON files parse (comments are allowed).
 - All `.png` files have a valid header, and match `image-sizes` when given:
 
