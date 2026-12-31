@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 
 from pack import PackError, variants
-from validate import load_json
+from validate import COMMENTS, load_json
 
 
 def styled_manifest(path: Path, style: str) -> bytes:
@@ -39,6 +39,24 @@ def build_archive(path: Path, files: dict[str, bytes]) -> None:
             archive.writestr(entry, files[name])
 
 
+def summary_manifest(data: bytes, fallback_name: str) -> tuple[str, str, str]:
+    """Read display details for a summary, without making summary parsing fatal."""
+    try:
+        text = data.decode("utf-8-sig")
+        manifest = json.loads(COMMENTS.sub(lambda match: match.group(1) or "", text))
+        header = manifest["header"]
+        version = header["version"]
+        if isinstance(version, list):
+            version = ".".join(str(part) for part in version)
+        return str(header["name"]), str(version), str(header["uuid"])
+    except (AttributeError, KeyError, TypeError, UnicodeDecodeError, ValueError):
+        return fallback_name, "unknown", "unknown"
+
+
+def markdown_cell(value: str) -> str:
+    return value.replace("|", "\\|").replace("\r", " ").replace("\n", " ")
+
+
 def build(name: str, root: Path, out: Path, styles_dir: str, include: list[str]) -> list[Path]:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
         raise PackError(f"invalid pack name: {name!r}")
@@ -47,6 +65,7 @@ def build(name: str, root: Path, out: Path, styles_dir: str, include: list[str])
 
     built: list[Path] = []
     sums: list[str] = []
+    summary_rows: list[str] = []
     for style, files in packs.items():
         if "manifest.json" not in files:
             raise PackError(f"manifest.json not found in {root}")
@@ -64,10 +83,28 @@ def build(name: str, root: Path, out: Path, styles_dir: str, include: list[str])
         digest = hashlib.sha256(data).hexdigest()
         sums += [f"{digest}  {mcpack.name}", f"{digest}  {zipped.name}"]
         built += [mcpack, zipped]
+        pack_name, version, pack_uuid = summary_manifest(contents["manifest.json"], stem)
+        size_kib = len(data) / 1024
+        summary_rows.append(
+            f"| {markdown_cell(pack_name)} | {markdown_cell(version)} | "
+            f"`{markdown_cell(pack_uuid)}` | {len(contents)} | {size_kib:.1f} KiB | `{digest}` |"
+        )
         print(f"Built {mcpack} ({len(contents)} files, sha256={digest})")
 
     checksums = out / "SHA256SUMS.txt"
     checksums.write_text("\n".join(sums) + "\n", encoding="utf-8")
+    summary = (
+        "### Bedrock Resource Pack Build\n\n"
+        "| Pack | Version | UUID | Files | Size | SHA-256 |\n"
+        "| --- | --- | --- | ---: | ---: | --- |\n"
+        + "\n".join(summary_rows)
+        + "\n"
+    )
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as handle:
+            handle.write(summary)
+    print(summary, end="")
     return [*built, checksums]
 
 

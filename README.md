@@ -49,6 +49,8 @@ jobs:
 
 Outputs: `mcpack` (base pack), `files` (all built files, one path per line).
 
+The build step summary lists each pack variant's version, UUID, file count, size, and SHA-256.
+
 ## What is packaged
 
 Only standard resource pack entries are included: `manifest.json`, `pack_icon.png`, `textures`, `texts`, `ui`, `font`, `sounds`, `models`, `entity`, `subpacks` and the other Bedrock directories listed in [`scripts/pack.py`](scripts/pack.py). Add anything else with `include`. Hidden files are skipped and symlinks are rejected.
