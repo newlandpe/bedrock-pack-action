@@ -59,9 +59,7 @@ def check_manifest(path: Path) -> None:
         raise PackError(f"{path}: no resources module")
 
     min_engine_version = header.get("min_engine_version")
-    if not is_version(min_engine_version, format_version) and not (
-        format_version == 3 and is_version(min_engine_version, 2)
-    ):
+    if not is_version(min_engine_version, format_version):
         raise PackError(f"{path}: invalid or missing header.min_engine_version")
 
     seen = set()
