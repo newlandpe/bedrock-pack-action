@@ -1,0 +1,48 @@
+name: Test
+
+on:
+  push:
+    branches: ["main", "feature/**", "fix/**", "refactor/**"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.10', '3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests
+
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the fixture pack
+        uses: ./
+        id: build
+        with:
+          pack-name: fixture
+          root-dir: tests/fixtures/pack
+          image-sizes: textures/icons/*=16x16
+
+      - name: Verify the archives
+        run: |
+          test -f "$MCPACK"
+          test -f build/fixture-dark.mcpack
+          cd build && sha256sum --check SHA256SUMS.txt
+        env:
+          MCPACK: ${{ steps.build.outputs.mcpack }}
