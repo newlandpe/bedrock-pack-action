@@ -91,7 +91,10 @@ def png_size(path: Path) -> tuple[int, int]:
         data = handle.read(24)
     if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
         raise PackError(f"invalid PNG: {path}")
-    return struct.unpack(">II", data[16:24])
+    width, height = struct.unpack(">II", data[16:24])
+    if width == 0 or height == 0:
+        raise PackError(f"invalid PNG dimensions: {path} ({width}x{height})")
+    return width, height
 
 
 def parse_sizes(lines: str) -> list[tuple[str, tuple[int, int]]]:
