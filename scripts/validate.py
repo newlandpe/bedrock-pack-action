@@ -119,6 +119,13 @@ def validate(root: Path, styles_dir: str, include: list[str], image_sizes: str =
                 load_json(path)
             if name.endswith(".png"):
                 size = png_size(path)
+                parts = name.split("/")
+                if parts[-2:-1] == ["font"] and parts[-1].startswith("glyph_"):
+                    if size[0] % 16 != 0 or size[1] % 16 != 0:
+                        raise PackError(
+                            f"glyph sheet dimensions must be divisible by 16: "
+                            f"{path} ({size[0]}x{size[1]})"
+                        )
                 for pattern, expected in rules:
                     if fnmatchcase(name, pattern):
                         matched.add(pattern)
